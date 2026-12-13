@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Merry Christmas - Cây Thông Noel Hạt Sáng</title>
+    <!-- Nhúng Google Fonts để có font chữ đẹp giống video -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #000000;
+            font-family: 'Quicksand', sans-serif;
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* Khung chứa chữ ở phía trên cây thông */
+        #text-container {
+            position: absolute;
+            top: 22%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 10;
+            pointer-events: none;
+            width: 90%;
+        }
+
+        h1 {
+            color: #f3e5ab; /* Màu vàng kem nhạt phát sáng */
+            font-size: 2.2rem;
+            font-weight: 600;
+            margin: 0 0 8px 0;
+            letter-spacing: 1px;
+            text-shadow: 0 0 15px rgba(255, 223, 128, 0.6), 0 0 30px rgba(255, 223, 128, 0.3);
+        }
+
+        #wish-text {
+            color: #e0e0e0;
+            font-size: 1.05rem;
+            font-weight: 400;
+            margin: 0;
+            opacity: 1;
+            transition: opacity 0.6s ease-in-out;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.4);
+        }
+
+        /* Gợi ý nhỏ ở góc dưới */
+        .hint {
+            position: absolute;
+            bottom: 15px;
+            right: 20px;
+            color: rgba(255, 255, 255, 0.35);
+            font-size: 0.85rem;
+            pointer-events: none;
+        }
+
+        @media (max-width: 600px) {
+            #text-container { top: 20%; }
+            h1 { font-size: 1.7rem; }
+            #wish-text { font-size: 0.95rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="text-container">
+        <h1>Merry Christmas</h1>
+        <p id="wish-text">Chúc cậu Noel vui vẻ</p>
+    </div>
+    
+    <div class="hint">Di chuột qua cây thông hoặc bấm để đổi màu</div>
+
+    <!-- Thư viện Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // 1. DANH SÁCH LỜI CHÚC TỰ ĐỘNG THAY ĐỔI (Giống hệt trong video)
+        const wishes = [
+            "Chúc cậu Noel vui vẻ",
+            "Chúc cậu luôn hạnh phúc",
+            "Chúc cậu luôn yêu đời",
+            "Giáng sinh an lành nha",
+            "Chúc cậu lúc nào cũng mỉm cười"
+        ];
+        let wishIndex = 0;
+        const wishElement = document.getElementById('wish-text');
+
+        setInterval(() => {
+            wishElement.style.opacity = 0; // Làm mờ chữ cũ
+            setTimeout(() => {
+                wishIndex = (wishIndex + 1) % wishes.length;
+                wishElement.textContent = wishes[wishIndex];
+                wishElement.style.opacity = 1; // Hiện chữ mới
+            }, 600);
+        }, 3200);
+
+        // 2. KHỞI TẠO CẢNH 3D THREE.JS
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.012);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 14, 38);
+        camera.lookAt(0, 7, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.body.appendChild(renderer.domElement);
+
+        // Hàm tạo texture hạt phát sáng tròn mềm
+        function createGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            gradient.addColorStop(0.25, 'rgba(255, 255, 255, 0.85)');
+            gradient.addColorStop(0.6, 'rgba(255, 255, 255, 0.25)');
+            gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 64, 64);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // Hàm tạo texture bông tuyết hoa văn 6 cánh
+        function createSnowflakeTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.translate(64, 64);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.shadowColor = '#ffffff';
+            ctx.shadowBlur = 8;
+
+            for (let i = 0; i < 6; i++) {
+                ctx.rotate(Math.PI / 3);
+                // Trục chính
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(0, -48);
+                ctx.stroke();
+
+                // Nhánh phụ 1
+                ctx.beginPath();
+                ctx.moveTo(0, -22);
+                ctx.lineTo(-12, -34);
+                ctx.moveTo(0, -22);
+                ctx.lineTo(12, -34);
+                ctx.stroke();
+
+                // Nhánh phụ 2
+                ctx.beginPath();
+                ctx.moveTo(0, -35);
+                ctx.lineTo(-8, -44);
+                ctx.moveTo(0, -35);
+                ctx.lineTo(8, -44);
+                ctx.stroke();
+            }
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const glowTexture = createGlowTexture();
+        const snowflakeTexture = createSnowflakeTexture();
+
+        // 3. TẠO MẶT ĐẤT HẠT SÁNG XOÁY (GALAXY / DUNE GROUND)
+        const groundCount = 18000;
+        const groundGeo = new THREE.BufferGeometry();
+        const groundPositions = new Float32Array(groundCount * 3);
+        const groundColors = new Float32Array(groundCount * 3);
+
+        for (let i = 0; i < groundCount; i++) {
+            const radius = Math.pow(Math.random(), 0.7) * 55;
+            const angle = Math.random() * Math.PI * 2;
+            const x = Math.cos(angle) * radius;
+            const z = Math.sin(angle) * radius;
+            // Tạo độ gợn sóng nhẹ cho mặt đất
+            const y = Math.sin(radius * 0.25) * 0.6 - 0.5;
+
+            groundPositions[i * 3] = x;
+            groundPositions[i * 3 + 1] = y;
+            groundPositions[i * 3 + 2] = z;
+
+            // Sáng hơn ở gần gốc cây, mờ dần ra xa
+            const intensity = Math.max(0.15, 1 - radius / 55) * (0.4 + Math.random() * 0.6);
+            groundColors[i * 3] = intensity;
+            groundColors[i * 3 + 1] = intensity;
+            groundColors[i * 3 + 2] = intensity;
+        }
+
+        groundGeo.setAttribute('position', new THREE.BufferAttribute(groundPositions, 3));
+        groundGeo.setAttribute('color', new THREE.BufferAttribute(groundColors, 3));
+
+        const groundMat = new THREE.PointsMaterial({
+            size: 0.28,
+            map: glowTexture,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.75,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        });
+
+        const groundParticles = new THREE.Points(groundGeo, groundMat);
+        scene.add(groundParticles);
+
+        // 4. TẠO CÂY THÔNG NOEL XOẮN ỐC (MỌC DẦN TỪ DƯỚI LÊN)
+        const treeCount = 6500;
+        const treeGeo = new THREE.BufferGeometry();
+        const treePositions = new Float32Array(treeCount * 3);
+        const treeColors = new Float32Array(treeCount * 3);
+        const treeBaseData = []; // Lưu thông số gốc để làm hiệu ứng mọc & đổi màu
+
+        const treeHeight = 16.5;
+        const maxRadius = 6.2;
+        const spiralTurns = 11.5; // Số vòng xoắn ốc
+
+        for (let i = 0; i < treeCount; i++) {
+            // t chạy từ 0 (đáy) đến 1 (đỉnh)
+            const t = i / treeCount;
+            const y = t * treeHeight;
+            
+            // Bán kính thu nhỏ dần lên đỉnh
+            const baseR = (1 - t) * maxRadius;
+            // Góc xoắn ốc + độ phân tán hạt tạo dải lụa dày
+            const angle = t * Math.PI * 2 * spiralTurns + (Math.random() - 0.5) * 0.45;
+            const rOffset = (Math.random() - 0.5) * 0.75 * (1 - t * 0.5);
+            const r = Math.max(0, baseR + rOffset);
+
+            const x = Math.cos(angle) * r;
+            const z = Math.sin(angle) * r;
+
+            treePositions[i * 3] = x;
+            treePositions[i * 3 + 1] = y;
+            treePositions[i * 3 + 2] = z;
+
+            // Mặc định ban đầu màu trắng bạc pha chút vàng ấm ở ngọn
+            treeColors[i * 3] = 1.0;
+            treeColors[i * 3 + 1] = 0.98;
+            treeColors[i * 3 + 2] = 0.95;
+
+            treeBaseData.push({
+                t: t,
+                x: x,
+                y: y,
+                z: z,
+                twinkleSpeed: 2 + Math.random() * 4,
+                twinkleOffset: Math.random() * Math.PI * 2
+            });
+        }
+
+        treeGeo.setAttribute('position', new THREE.BufferAttribute(treePositions, 3));
+        treeGeo.setAttribute('color', new THREE.BufferAttribute(treeColors, 3));
+        // Ban đầu chưa vẽ hạt nào để chạy hiệu ứng mọc từ 0 lên
+        treeGeo.setDrawRange(0, 0);
+
+        const treeMat = new THREE.PointsMaterial({
+            size: 0.42,
+            map: glowTexture,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.95,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        });
+
+        const treeParticles = new THREE.Points(treeGeo, treeMat);
+        scene.add(treeParticles);
+
+        // 5. NGÔI SAO ĐỈNH CÂY THÔNG
+        const starMat = new THREE.SpriteMaterial({
+            map: glowTexture,
+            color: 0xfff5cc,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending
+        });
+        const starSprite = new THREE.Sprite(starMat);
+        starSprite.position.set(0, treeHeight + 0.3, 0);
+        starSprite.scale.set(3.2, 3.2, 1);
+        scene.add(starSprite);
+
+        // 6. TUYẾT RƠI HOA VĂN BÔNG TUYẾT
+        const snowCount = 160;
+        const snowGeo = new THREE.BufferGeometry();
+        const snowPositions = new Float32Array(snowCount * 3);
+        const snowVelocities = [];
+
+        for (let i = 0; i < snowCount; i++) {
+            snowPositions[i * 3] = (Math.random() - 0.5) * 65;
+            snowPositions[i * 3 + 1] = Math.random() * 40;
+            snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 50;
+
+            snowVelocities.push({
+                y: 0.03 + Math.random() * 0.05,
+                x: (Math.random() - 0.5) * 0.02,
+                sway: Math.random() * Math.PI * 2
+            });
+        }
+
+        snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+        const snowMat = new THREE.PointsMaterial({
+            size: 1.35,
+            map: snowflakeTexture,
+            transparent: true,
+            opacity: 0.75,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        });
+        const snowParticles = new THREE.Points(snowGeo, snowMat);
+        scene.add(snowParticles);
+
+        // 7. TƯƠNG TÁC CHUỘT (ĐỔI MÀU CÂY THÔNG XANH DƯƠNG / XANH LÁ GIỐNG CUỐI VIDEO)
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2(-999, -999);
+        let colorMode = 0; // 0: Trắng bạc, 1: Xanh dương (Blue), 2: Xanh lá (Green)
+        let isHoveringTree = false;
+
+        // Vùng cảm biến vô hình bao quanh cây thông để bắt sự kiện di chuột
+        const hitBoxGeo = new THREE.ConeGeometry(maxRadius, treeHeight, 12);
+        const hitBoxMat = new THREE.MeshBasicMaterial({ visible: false });
+        const hitBox = new THREE.Mesh(hitBoxGeo, hitBoxMat);
+        hitBox.position.y = treeHeight / 2;
+        scene.add(hitBox);
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObject(hitBox);
+
+            if (intersects.length > 0) {
+                if (!isHoveringTree) {
+                    isHoveringTree = true;
+                    // Mỗi lần đưa chuột vào cây thông sẽ chuyển sang màu tiếp theo
+                    colorMode = (colorMode + 1) % 3;
+                }
+            } else {
+                isHoveringTree = false;
+            }
+        });
+
+        // Hỗ trợ chạm trên điện thoại hoặc click chuột để đổi màu
+        window.addEventListener('click', () => {
+            colorMode = (colorMode + 1) % 3;
+        });
+
+        // Bảng màu mục tiêu (Trắng -> Xanh dương -> Xanh lá)
+        const palettes = [
+            { r: 1.0, g: 0.98, b: 0.95 }, // 0: Trắng tuyết
+            { r: 0.25, g: 0.55, b: 1.0 }, // 1: Xanh dương (giây 0:21 trong video)
+            { r: 0.25, g: 0.95, b: 0.45 } // 2: Xanh lá (giây 0:29 trong video)
+        ];
+        let currentColor = { r: 1.0, g: 0.98, b: 0.95 };
+
+        // 8. VÒNG LẶP ANIMATION
+        let drawnParticles = 0;
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsedTime = clock.getElapsedTime();
+
+            // Hiệu ứng cây thông mọc xoắn ốc từ dưới lên trong ~4 giây đầu
+            if (drawnParticles < treeCount) {
+                drawnParticles += 38; // Tốc độ mọc
+                if (drawnParticles > treeCount) drawnParticles = treeCount;
+                treeGeo.setDrawRange(0, drawnParticles);
+            } else {
+                // Khi mọc xong đỉnh thì ngôi sao sáng lên
+                if (starMat.opacity < 1) {
+                    starMat.opacity += 0.03;
+                }
+                const pulse = 3.0 + Math.sin(elapsedTime * 4) * 0.4;
+                starSprite.scale.set(pulse, pulse, 1);
+            }
+
+            // Xoay nhẹ cây thông và mặt đất
+            treeParticles.rotation.y = elapsedTime * 0.35;
+            groundParticles.rotation.y = elapsedTime * 0.06;
+
+            // Chuyển màu mượt mà khi di chuột
+            const target = palettes[colorMode];
+            currentColor.r += (target.r - currentColor.r) * 0.06;
+            currentColor.g += (target.g - currentColor.g) * 0.06;
+            currentColor.b += (target.b - currentColor.b) * 0.06;
+
+            const colorsAttr = treeGeo.attributes.color;
+            for (let i = 0; i < drawnParticles; i++) {
+                const data = treeBaseData[i];
+                // Hiệu ứng hạt lấp lánh
+                const twinkle = 0.75 + 0.25 * Math.sin(elapsedTime * data.twinkleSpeed + data.twinkleOffset);
+                
+                // Giữ phần ngọn hơi sáng trắng pha màu chủ đạo
+                const topMix = Math.pow(data.t, 2.5);
+                colorsAttr.setXYZ(
+                    i,
+                    (currentColor.r * (1 - topMix) + topMix) * twinkle,
+                    (currentColor.g * (1 - topMix) + topMix) * twinkle,
+                    (currentColor.b * (1 - topMix) + topMix) * twinkle
+                );
+            }
+            colorsAttr.needsUpdate = true;
+
+            // Cập nhật tuyết rơi
+            const snowPosAttr = snowGeo.attributes.position;
+            for (let i = 0; i < snowCount; i++) {
+                let y = snowPosAttr.getY(i) - snowVelocities[i].y;
+                let x = snowPosAttr.getX(i) + Math.sin(elapsedTime + snowVelocities[i].sway) * 0.015;
+
+                if (y < -1) {
+                    y = 38;
+                    x = (Math.random() - 0.5) * 65;
+                }
+                snowPosAttr.setY(i, y);
+                snowPosAttr.setX(i, x);
+            }
+            snowPosAttr.needsUpdate = true;
+
+            renderer.render(scene, camera);
+        }
+
+        // Xử lý khi thay đổi kích thước cửa sổ trình duyệt
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
